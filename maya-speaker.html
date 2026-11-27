@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maya — speaker</title>
+<style>
+  body { background: transparent; margin: 0; }
+</style>
+</head>
+<body>
+<audio id="player" autoplay></audio>
+<script>
+const API = 'https://enwxo-2606-54c1-1-15c--182-ea.free.pinggy.net';
+const HDR = {'X-Pinggy-No-Screen': '1'};
+const player = document.getElementById('player');
+let playing = false;
+
+player.addEventListener('ended', async () => {
+  const id = player.dataset.lineId;
+  playing = false;
+  if (id) {
+    await fetch(API + '/api/played?id=' + encodeURIComponent(id),
+                {method: 'POST', headers: HDR}).catch(() => {});
+  }
+  poll();
+});
+
+async function poll() {
+  if (playing) return;
+  try {
+    const data = await (await fetch(API + '/api/next', {headers: HDR})).json();
+    if (data && data.audio_url) {
+      playing = true;
+      player.dataset.lineId = data.id;
+      const resp = await fetch(API + data.audio_url, {headers: HDR});
+      const blob = await resp.blob();
+      player.src = URL.createObjectURL(blob);
+      await player.play();
+    } else {
+      setTimeout(poll, data && data.halted ? 1500 : 1000);
+    }
+  } catch (e) {
+    playing = false;
+    setTimeout(poll, 1500);
+  }
+}
+poll();
+</script>
+</body>
+</html>
